@@ -4,13 +4,11 @@ Stages:
 1. Fetch articles from all sources concurrently (Milestone 1)
 2. Save to SQLite
 3. Filter with AI (Milestone 3)
-4. Summarize, enriched through the MCP SearchSkill (Milestone 4)
+4. Summarize (Milestone 4); optional MCP SearchSkill enrichment via USE_SEARCH_SKILL
 5. Write newsletter (Milestone 4)
 
 Failure handling:
-- Fetch fails or returns nothing → reuse the last fetched markdown if it exists.
-- Database save fails → logged as degraded; filtering continues.
-- Filter / summarize / write fail → PipelineError naming the stage.
+- Any stage failing raises PipelineError naming the stage.
 """
 
 import asyncio
@@ -55,7 +53,7 @@ class PipelineConfig:
     data_dir: Path = Path("data")
     db_path: Optional[str] = None
     use_tool_agent: bool = False
-    use_search_skill: bool = True
+    use_search_skill: bool = False
 
     @classmethod
     def from_env(cls) -> "PipelineConfig":
@@ -63,7 +61,7 @@ class PipelineConfig:
             data_dir=Path(os.getenv("PIPELINE_DATA_DIR", "data")),
             db_path=os.getenv("PIPELINE_DB_PATH"),
             use_tool_agent=_env_flag("USE_TOOL_AGENT", False),
-            use_search_skill=_env_flag("USE_SEARCH_SKILL", True),
+            use_search_skill=_env_flag("USE_SEARCH_SKILL", False),
         )
 
     @property
@@ -183,38 +181,12 @@ class NewsPipeline:
         result = PipelineResult()
         cfg = self.config
 
-        # Stage 1: fetch (fallback to cached markdown)
-        start = time.perf_counter()
-        articles: List[Article] = []
-        try:
-            articles = await self._fetch()
-            result.articles_fetched = len(articles)
-            result.stages.append(StageResult("fetch", "ok", time.perf_counter() - start, f"{len(articles)} articles"))
-        except Exception as e:
-            elapsed = time.perf_counter() - start
-            if cfg.fetch_output.exists():
-                logger.warning("Fetch failed (%s); reusing cached %s", e, cfg.fetch_output)
-                result.stages.append(StageResult("fetch", "degraded", elapsed, f"used cached file: {e}"))
-            else:
-                result.stages.append(StageResult("fetch", "failed", elapsed, str(e)))
-                raise PipelineError("fetch", e, result) from e
+        # Stage 1: fetch
+        articles: List[Article] = await self._required_stage("fetch", self._fetch(), result)
+        result.articles_fetched = len(articles)
 
         # Stage 2: store
-        start = time.perf_counter()
-        try:
-            stored = await self._store(articles) if articles else 0
-        except Exception as e:
-            stored = e
-        elapsed = time.perf_counter() - start
-
-        if isinstance(stored, BaseException):
-            logger.error("Database save failed: %s", stored)
-            result.stages.append(StageResult("store", "degraded", elapsed, str(stored)))
-        else:
-            result.articles_stored = stored
-            status = "ok" if articles else "degraded"
-            detail = f"{stored} new rows" if articles else "skipped: no fresh articles"
-            result.stages.append(StageResult("store", status, elapsed, detail))
+        result.articles_stored = await self._required_stage("store", self._store(articles), result)
 
         # Stage 3: filter
         start = time.perf_counter()

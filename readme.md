@@ -8,7 +8,7 @@ A production-ready AI agent pipeline that fetches, filters, summarizes, and writ
 - 🚀 Concurrent async fetching from multiple sources (HackerNews, RSS), with per-source failure isolation
 - 🤖 AI-powered filtering via LiteLLM (any OpenAI-compatible model)
 - 🔧 Tool calling: `EnhancedFilterAgent` runs a real function-calling loop (calculator, web search)
-- 🔌 MCP: SQLite database server + `SearchSkill`, used by the summarizer to add archive context
+- 🔌 MCP: SQLite database server + `SearchSkill`, which the summarizer can use for archive context (off by default; `USE_SEARCH_SKILL=true`)
 - 📝 Multi-agent pipeline (Filter → Summarize → Write) with per-stage error handling and a stage report
 - 💾 SQLite storage with duplicate-URL protection
 - 📊 Evaluation on a 16-case golden dataset with error analysis and a threshold sweep

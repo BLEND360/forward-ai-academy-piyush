@@ -59,7 +59,7 @@ Multi-agent AI system for news aggregation and newsletter generation.
 **SummarizerAgent:**
 - Groups articles by topic
 - Generates topic summaries
-- Enriches each topic with related archived articles via SearchSkill (MCP)
+- Can enrich each topic with related archived articles via SearchSkill (MCP), off by default
 
 **WriterAgent:**
 - Writes engaging newsletter
@@ -91,8 +91,8 @@ constructor (orchestrator, storage, db, three agents) and paths from
 
 | Stage | On failure |
 |---|---|
-| Fetch | Reuse last `data/articles/all_articles.md` if present (stage marked *degraded*), else stop |
-| Database | Log and mark *degraded*; filtering continues |
+| Fetch | Stop with `PipelineError` (a failing *source* is skipped by the orchestrator) |
+| Database | Stop with `PipelineError` |
 | Filter | Individual bad LLM responses become "not relevant" and are counted as judge errors; a crashed stage stops the run |
 | Summarize | A failed topic falls back to its list of headlines; a crashed stage stops the run |
 | Write | Stop with `PipelineError` naming the stage |

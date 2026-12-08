@@ -64,7 +64,7 @@ Environment Variables (see `.env.example`):
 | `PIPELINE_DATA_DIR` | no | `data` | Root for articles/, context/, output/ |
 | `PIPELINE_DB_PATH` | no | `<data>/news_agent.db` | SQLite file |
 | `USE_TOOL_AGENT` | no | false | Use the tool-calling `EnhancedFilterAgent` |
-| `USE_SEARCH_SKILL` | no | true | Enrich summaries through the MCP SearchSkill |
+| `USE_SEARCH_SKILL` | no | false | Enrich summaries through the MCP SearchSkill |
 | `LOG_LEVEL` | no | INFO | DEBUG / INFO / WARNING |
 | `LOG_FILE` | no | – | Also write logs to this file |
 
