@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Any, Dict, List
 
+from dateutil import parser as date_parser
+
 from src.models.article import Article
 
 
@@ -26,7 +28,7 @@ class ArticleTransformer:
         articles = []
 
         for item in raw_data:
-            if not item.get("url"):
+            if not item.get("url") or not item.get("title"):
                 continue
 
             article = Article(
@@ -54,12 +56,14 @@ class ArticleTransformer:
         articles = []
 
         for entry in entries:
+            if not entry.get("link") or not entry.get("title"):
+                continue
             article = Article(
                 title=entry.get("title", ""),
                 url=entry.get("link", ""),
                 published_at=self._parse_date(entry.get("published")),
                 source="rss",
-                summary=entry.get("summary", "")[:200],
+                summary=(entry.get("summary", "") or "")[:200],
             )
             articles.append(article)
 
@@ -67,11 +71,9 @@ class ArticleTransformer:
 
     def _parse_date(self, date_str: str) -> datetime:
         """Parse various date formats."""
-        # Date parsing logic here
-        # You can copy from your existing code
+        if not date_str:
+            return datetime.now()
         try:
-            from dateutil import parser
-
-            return parser.parse(date_str)
-        except:
+            return date_parser.parse(date_str)
+        except (ValueError, OverflowError, TypeError):
             return datetime.now()

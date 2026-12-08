@@ -1,60 +1,46 @@
 """News filter agent with tool use."""
 
-import json
+import logging
 from typing import Any, Dict
-
-from dotenv import load_dotenv
 
 from src.agents.news_filter_agent import NewsFilterAgent
 from src.tools.calculator import CALCULATOR_SCHEMA, calculator
 from src.tools.web_search import WEB_SEARCH_SCHEMA, web_search
 
-load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 class EnhancedFilterAgent(NewsFilterAgent):
-    """Filter agent that can use tools.
+    """Filter agent that can call tools.
 
-    Extends NewsFilterAgent with calculator and search.
+    Extends NewsFilterAgent with calculator and web search. The model may
+    request tools; BaseAgent._call_llm_with_tools executes them and feeds
+    the results back until the model returns its JSON judgment.
     """
 
-    def __init__(self):
-        super().__init__()
-        self.tools = [CALCULATOR_SCHEMA, WEB_SEARCH_SCHEMA]
-        self._configure_model()  # Refresh completion kwargs with tool schemas.
+    def __init__(self, **agent_kwargs: Any):
+        agent_kwargs.setdefault("tools", [CALCULATOR_SCHEMA, WEB_SEARCH_SCHEMA])
+        super().__init__(**agent_kwargs)
 
         self.register_tool_function("calculator", calculator)
         self.register_tool_function("web_search", web_search)
 
-    async def _judge_relevance(self, article: Dict[str, Any]) -> Dict[str, Any]:
-        """Judge relevance with tool metadata enabled for the model call."""
-        prompt = f"""You are an AI/ML news analyst with access to tools.
-Article: Title: {article['title']} Summary: {article['summary']}
+    def _build_prompt(self, article: Dict[str, Any]) -> str:
+        return f"""You are an AI/ML news analyst with access to tools.
+Article: Title: {article['title']} Summary: {article.get('summary', '')}
 
 Judge if this is AI/ML relevant.
 You can use:
 - calculator: for any math calculations
 - web_search: to verify claims or get context
 
-Output JSON: {{ "relevant": true/false, "relevance_score": 1-10, "reasoning": "explanation (mention if you used tools)", "key_topics": ["topic1", "topic2"] }}"""
+When you are done, output ONLY JSON: {{ "relevant": true/false, "relevance_score": 1-10, "reasoning": "explanation (mention if you used tools)", "key_topics": ["topic1", "topic2"] }}"""
 
+    async def _judge_relevance(self, article: Dict[str, Any]) -> Dict[str, Any]:
+        """Judge relevance, letting the model call tools first."""
         try:
-            response = await self._call_llm(prompt)
-
-            json_text = response
-            if "```json" in response:
-                json_text = response.split("```json", 1)[1].split("```", 1)[0]
-            elif "```" in response:
-                json_text = response.split("```", 1)[1].split("```", 1)[0]
-
-            judgment = json.loads(json_text.strip())
-            return judgment
-
+            response = await self._call_llm_with_tools(self._build_prompt(article))
+            return self._parse_judgment(response)
         except Exception as e:
-            print(f"      ⚠️  Error: {e}")
-            return {
-                "relevant": False,
-                "relevance_score": 0,
-                "reasoning": f"Error: {e}",
-                "key_topics": [],
-            }
+            logger.warning("Could not judge %r: %s", article.get("title", "")[:60], e)
+            return self._fallback_judgment(e)

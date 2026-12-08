@@ -53,20 +53,35 @@ Build and run:
 docker build -t ai-agent-onboarding .
 docker run -v $(pwd)/data:/app/data ai-agent-onboarding
 Configuration
-Environment Variables:
+Environment Variables (see `.env.example`):
 
-GOOGLE_API_KEY - Required
-NEWSAPI_KEY - Required
-ENVIRONMENT - development/production
-LOG_LEVEL - INFO/DEBUG
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `OPENAI_API_KEY` (or `LITELLM_API_KEY`) | yes* | – | API key for the LLM endpoint |
+| `OPENAI_BASE_URL` (or `OPENAI_API_BASE`, `LITELLM_API_BASE`) | no | OpenAI | OpenAI-compatible endpoint |
+| `LITELLM_MODEL` | no | `gpt-4o-mini` | Model name |
+| `LLM_MAX_CONCURRENCY` | no | 5 | Max in-flight LLM calls per agent |
+| `LLM_MAX_RETRIES` | no | 3 | Attempts per LLM call |
+| `LLM_RETRY_BASE_DELAY` | no | 1.0 | First backoff delay (seconds), doubles each retry |
+| `PIPELINE_DATA_DIR` | no | `data` | Root for articles/, context/, output/ |
+| `PIPELINE_DB_PATH` | no | `<data>/news_agent.db` | SQLite file |
+| `USE_TOOL_AGENT` | no | false | Use the tool-calling `EnhancedFilterAgent` |
+| `USE_SEARCH_SKILL` | no | true | Enrich summaries through the MCP SearchSkill |
+| `LOG_LEVEL` | no | INFO | DEBUG / INFO / WARNING |
+| `LOG_FILE` | no | – | Also write logs to this file |
+
+\* Either a key or a base URL must be set.
+
 Monitoring
-Check logs:
 
-# Application logs
-tail -f logs/app.log
+Logs go to stderr. To keep them, set `LOG_FILE`:
 
-# Error logs
-tail -f logs/error.log
+LOG_FILE=logs/pipeline.log python src/complete_pipeline.py
+tail -f logs/pipeline.log
+
+Every run ends with a stage report (`fetch / store / filter / summarize / write`,
+status `ok`, `degraded` or `failed`, and duration). The process exits with code 1
+if a required stage failed, so cron or a scheduler can alert on it.
 Database size:
 
 # Check database

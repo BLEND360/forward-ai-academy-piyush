@@ -5,6 +5,9 @@ from src.fetchers.rss_fetcher import RSSFetcher
 from src.transformers.article_transformer import ArticleTransformer
 from src.storage.markdown_storage import MarkdownStorage
 
+# Hits real HackerNews/RSS/GitHub endpoints.
+pytestmark = pytest.mark.live
+
 
 @pytest.mark.asyncio
 async def test_both_fetchers():

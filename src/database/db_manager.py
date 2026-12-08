@@ -1,12 +1,28 @@
 """SQLite database manager for articles."""
 
+import logging
 import sqlite3
-import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Iterable, List, Optional
 
 import aiosqlite
+
+logger = logging.getLogger(__name__)
+
+_INSERT_COLUMNS = "(title, url, source, published_at, summary, score, relevance_score)"
+
+
+def _row(article: Dict) -> tuple:
+    return (
+        article["title"],
+        article["url"],
+        article["source"],
+        article["published_at"],
+        article.get("summary", ""),
+        article.get("score", 0),
+        article.get("relevance_score", 0),
+    )
 
 
 class DatabaseManager:
@@ -32,48 +48,77 @@ class DatabaseManager:
                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-
-            await db.execute("""
-                CREATE INDEX IF NOT EXISTS idx_source ON articles(source)
-            """)
-
-            await db.execute("""
-                CREATE INDEX IF NOT EXISTS idx_published ON articles(published_at)
-            """)
-
+            await db.execute("CREATE INDEX IF NOT EXISTS idx_source ON articles(source)")
+            await db.execute("CREATE INDEX IF NOT EXISTS idx_published ON articles(published_at)")
             await db.commit()
 
-        print(f"✅ Database initialized: {self.db_path}", file=sys.stderr)
+        logger.info("Database initialized: %s", self.db_path)
 
-    async def insert_article(self, article: Dict):
-        """Insert article into database."""
+    async def insert_article(self, article: Dict) -> bool:
+        """Insert one article. Returns False if the URL already exists."""
         async with aiosqlite.connect(self.db_path) as db:
             try:
                 await db.execute(
-                    """
-                    INSERT INTO articles 
-                    (title, url, source, published_at, summary, score, relevance_score)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                    (
-                        article["title"],
-                        article["url"],
-                        article["source"],
-                        article["published_at"],
-                        article.get("summary", ""),
-                        article.get("score", 0),
-                        article.get("relevance_score", 0),
-                    ),
+                    f"INSERT INTO articles {_INSERT_COLUMNS} VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    _row(article),
                 )
                 await db.commit()
+                return True
             except sqlite3.IntegrityError:
-                # URL already exists, skip
-                pass
+                logger.debug("Skipping duplicate article %s", article["url"])
+                return False
 
-    async def query_articles(self, source: str = None, limit: int = 50) -> List[Dict]:
+    async def insert_articles(self, articles: Iterable[Dict]) -> int:
+        """Insert many articles in one transaction, skipping duplicate URLs.
+
+        Returns:
+            Number of rows actually inserted.
+        """
+        rows = [_row(a) for a in articles]
+        if not rows:
+            return 0
+
+        async with aiosqlite.connect(self.db_path) as db:
+            before = db.total_changes
+            await db.executemany(
+                f"INSERT OR IGNORE INTO articles {_INSERT_COLUMNS} VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+            await db.commit()
+            inserted = db.total_changes - before
+
+        logger.info("Inserted %d new articles (%d duplicates skipped)", inserted, len(rows) - inserted)
+        return inserted
+
+    async def count_articles(self) -> int:
+        """Total number of stored articles."""
+        async with aiosqlite.connect(self.db_path) as db:
+            async with db.execute("SELECT COUNT(*) FROM articles") as cursor:
+                (count,) = await cursor.fetchone()
+                return count
+
+    async def search_articles(self, query: str, limit: int = 20) -> List[Dict]:
+        """Case-insensitive keyword search over title and summary."""
+        pattern = f"%{query.strip()}%"
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = sqlite3.Row
+            async with db.execute(
+                "SELECT * FROM articles WHERE title LIKE ? OR IFNULL(summary, '') LIKE ? "
+                "ORDER BY published_at DESC LIMIT ?",
+                (pattern, pattern, limit),
+            ) as cursor:
+                return [dict(row) for row in await cursor.fetchall()]
+
+    async def get_sources(self) -> List[str]:
+        """Distinct sources present in the database."""
+        async with aiosqlite.connect(self.db_path) as db:
+            async with db.execute("SELECT DISTINCT source FROM articles ORDER BY source") as cursor:
+                return [row[0] for row in await cursor.fetchall()]
+
+    async def query_articles(self, source: Optional[str] = None, limit: int = 50) -> List[Dict]:
         """Query articles from database."""
         query = "SELECT * FROM articles"
-        params = []
+        params: list = []
 
         if source:
             query += " WHERE source = ?"
@@ -89,13 +134,11 @@ class DatabaseManager:
                 return [dict(row) for row in rows]
 
 
-# Test it
 async def test_db():
-    """Test database."""
+    """Manual check of the database."""
     db = DatabaseManager()
     await db.initialize()
 
-    # Insert test article
     await db.insert_article(
         {
             "title": "Test Article",
@@ -106,7 +149,6 @@ async def test_db():
         }
     )
 
-    # Query
     articles = await db.query_articles(limit=10)
     print(f"✅ Found {len(articles)} articles")
     for article in articles:

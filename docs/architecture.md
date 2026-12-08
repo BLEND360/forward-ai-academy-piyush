@@ -18,9 +18,11 @@ Multi-agent AI system for news aggregation and newsletter generation.
    - Observer: Pipeline coordination
 
 3. **Async-First**
-   - All I/O is async
-   - Concurrent fetching
-   - Non-blocking operations
+   - All I/O is async (blocking `feedparser` runs in a worker thread)
+   - Fetchers run concurrently (`asyncio.gather`)
+   - Articles are judged concurrently; topics are summarized concurrently
+   - Database save and AI filtering run concurrently
+   - Every LLM call is bounded by a per-agent semaphore (`LLM_MAX_CONCURRENCY`)
 
 ## Component Details
 
@@ -35,7 +37,9 @@ Multi-agent AI system for news aggregation and newsletter generation.
 **Key Features:**
 - Async concurrent fetching
 - Rate limiting (10 concurrent max)
-- Error handling
+- Retries with exponential backoff on network errors (`src/utils/retry.py`)
+- A failing source is logged and skipped; the other sources still return
+- Results de-duplicated by URL
 - Markdown output
 
 ### 2. Agents (Milestones 3-4)
@@ -43,19 +47,21 @@ Multi-agent AI system for news aggregation and newsletter generation.
 **BaseAgent:**
 - Template Method pattern
 - Consistent lifecycle: load → process → save
-- LLM integration
-- Tool support
+- LLM integration via LiteLLM (`acompletion`), retried with exponential backoff
+- Tool support: `_call_llm_with_tools` runs the function-calling loop
+  (model requests tool → tool runs → result sent back → final answer)
 
 **NewsFilterAgent:**
 - Filters AI/ML relevant articles
-- Uses Gemini for classification
+- Uses an OpenAI-compatible model (via LiteLLM) for classification
+- `EnhancedFilterAgent` can call `calculator` and `web_search` tools
 - Returns relevance scores
 - JSON output parsing
 
 **SummarizerAgent:**
 - Groups articles by topic
 - Generates topic summaries
-- Can use SearchSkill for context
+- Enriches each topic with related archived articles via SearchSkill (MCP)
 
 **WriterAgent:**
 - Writes engaging newsletter
@@ -77,37 +83,50 @@ Multi-agent AI system for news aggregation and newsletter generation.
 ### 4. Pipeline Orchestration
 
 **Flow:**
-Fetch → Database → Filter → Summarize → Write
+Fetch → (Database ∥ Filter) → Summarize → Write
 
+`src/complete_pipeline.py` — `NewsPipeline` takes every collaborator by
+constructor (orchestrator, storage, db, three agents) and paths from
+`PipelineConfig` (`PIPELINE_DATA_DIR`, `PIPELINE_DB_PATH`).
 
-**Error Handling:**
-- Each stage independent
-- Graceful degradation
-- Continue on errors
+**Error Handling (per stage):**
+
+| Stage | On failure |
+|---|---|
+| Fetch | Reuse last `data/articles/all_articles.md` if present (stage marked *degraded*), else stop |
+| Database | Log and mark *degraded*; filtering continues |
+| Filter | Individual bad LLM responses become "not relevant" and are counted as judge errors; a crashed stage stops the run |
+| Summarize | A failed topic falls back to its list of headlines; a crashed stage stops the run |
+| Write | Stop with `PipelineError` naming the stage |
+
+A stage report (status + duration) is logged at the end of every run.
 
 ### 5. Evaluation (Milestone 5)
 
 **Golden Dataset:**
-- 10 hand-labeled examples
-- Covers edge cases
-- Balanced (5 relevant, 5 not)
+- 26 hand-labelled examples (14 relevant, 12 not)
+- Each case tagged easy / medium / hard; hard cases are deliberately borderline
+- Written labelling rule stored in the dataset file
 
 **Metrics:**
 - Accuracy: Overall correctness
 - Precision: Relevant accuracy
 - Recall: Find all relevant
 - F1: Harmonic mean
+- Confusion matrix, per-difficulty breakdown, score MAE
+- Threshold sweep (4–8) from the same model outputs
+- Error analysis listing every false positive / false negative with the model's reasoning
 
 ## Data Flow
 
 External APIs ↓
 Fetchers (async) ↓
 Markdown Files + Database ↓
-FilterAgent (Gemini) ↓
+FilterAgent (LLM) ↓
 Filtered Markdown ↓
-SummarizerAgent (Gemini + SearchSkill) ↓
+SummarizerAgent (LLM + SearchSkill/MCP) ↓
 Summary Markdown ↓
-WriterAgent (Gemini) ↓
+WriterAgent (LLM) ↓
 Newsletter Markdown
 
 ## Technology Choices

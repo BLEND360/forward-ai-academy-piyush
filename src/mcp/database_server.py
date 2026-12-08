@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sys
 
 from mcp.server import Server
@@ -19,7 +20,7 @@ db_manager = None
 async def init_db():
     """Initialize database."""
     global db_manager
-    db_manager = DatabaseManager()
+    db_manager = DatabaseManager(os.getenv("NEWS_DB_PATH", "data/news_agent.db"))
     await db_manager.initialize()
 
 
@@ -91,28 +92,17 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "search_articles":
-        # Simple search implementation
-        query = arguments["query"].lower()
+        query = arguments["query"]
         limit = arguments.get("limit", 20)
+        matches = await db_manager.search_articles(query, limit=limit)
 
-        # Get all articles and filter
-        all_articles = await db_manager.query_articles(limit=1000)
-
-        matches = [
-            article
-            for article in all_articles
-            if query in article["title"].lower()
-            or query in article.get("summary", "").lower()
-        ]
-
-        result = {"total": len(matches), "query": query, "articles": matches[:limit]}
+        result = {"total": len(matches), "query": query, "articles": matches}
 
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "get_sources":
         # Get unique sources
-        articles = await db_manager.query_articles(limit=1000)
-        sources = list(set(a["source"] for a in articles))
+        sources = await db_manager.get_sources()
 
         result = {"sources": sources, "total": len(sources)}
 

@@ -1,9 +1,19 @@
-aiohttp
-feedparser
-google-generativeai
-mcp
-pytest
+# Runtime
+aiohttp>=3.9
+aiosqlite>=0.20
+beautifulsoup4>=4.12
+feedparser>=6.0
+litellm>=1.40
+mcp>=1.2,<2  # src/mcp servers use the 1.x Server decorator API
+python-dateutil>=2.8
+python-dotenv>=1.0
+
+# Testing
+pytest>=8
+pytest-asyncio>=0.23
+pytest-cov>=5
+
+# Tooling
 black
 isort
 pylint
-python-dotenv

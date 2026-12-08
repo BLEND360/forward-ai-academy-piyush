@@ -2,12 +2,16 @@
 
 import asyncio
 import json
+import logging
+import os
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+logger = logging.getLogger(__name__)
 
 
 class SearchSkill:
@@ -18,12 +22,22 @@ class SearchSkill:
     Demonstrates skill pattern: higher-level abstraction over tools.
     """
 
-    def __init__(self):
+    def __init__(self, db_path: Optional[str] = None, timeout: float = 20.0):
+        """
+        Args:
+            db_path: SQLite file the MCP server should read (default: data/news_agent.db).
+            timeout: Seconds before a search is abandoned.
+        """
         project_root = Path(__file__).resolve().parents[2]
+        env = dict(os.environ)
+        if db_path:
+            env["NEWS_DB_PATH"] = str(Path(db_path).resolve())
+        self.timeout = timeout
         self.server_params = StdioServerParameters(
             command=sys.executable,
             args=["-m", "src.mcp.database_server"],
             cwd=str(project_root),
+            env=env,
         )
 
     async def search(self, query: str, limit: int = 10) -> Dict[str, Any]:
@@ -37,34 +51,34 @@ class SearchSkill:
         Returns:
             Dict with results and metadata
         """
-        print(f"🔍 SearchSkill: Searching for '{query}'...")
+        logger.info("SearchSkill: searching for %r", query)
 
         try:
-            # Connect to MCP server
-            async with stdio_client(self.server_params) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-
-                    # Call search tool
-                    result = await session.call_tool(
-                        "search_articles", {"query": query, "limit": limit}
-                    )
-
-                    # Parse result
-                    data = json.loads(result.content[0].text)
-
-                    print(f"   Found {data['total']} matches")
-
-                    return {
-                        "success": True,
-                        "query": query,
-                        "total": data["total"],
-                        "articles": data["articles"],
-                    }
-
+            return await asyncio.wait_for(self._search(query, limit), timeout=self.timeout)
         except Exception as e:
-            print(f"   ❌ Search failed: {e}")
-            return {"success": False, "query": query, "error": str(e), "articles": []}
+            logger.warning("SearchSkill search for %r failed: %s", query, e)
+            return {"success": False, "query": query, "error": str(e) or type(e).__name__, "articles": []}
+
+    async def _search(self, query: str, limit: int) -> Dict[str, Any]:
+        """Call the search_articles tool on the MCP database server."""
+        async with stdio_client(self.server_params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+
+                result = await session.call_tool("search_articles", {"query": query, "limit": limit})
+                if getattr(result, "isError", False):
+                    raise RuntimeError(result.content[0].text if result.content else "tool error")
+
+                data = json.loads(result.content[0].text)
+                logger.info("SearchSkill: %d matches for %r", data["total"], query)
+
+                return {
+                    "success": True,
+                    "query": query,
+                    "total": data["total"],
+                    "articles": data["articles"],
+                }
+
 
 
 # Test it
