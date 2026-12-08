@@ -61,8 +61,6 @@ Environment Variables (see `.env.example`):
 | `OPENAI_BASE_URL` (or `OPENAI_API_BASE`, `LITELLM_API_BASE`) | no | OpenAI | OpenAI-compatible endpoint |
 | `LITELLM_MODEL` | no | `gpt-4o-mini` | Model name |
 | `LLM_MAX_CONCURRENCY` | no | 5 | Max in-flight LLM calls per agent |
-| `LLM_MAX_RETRIES` | no | 3 | Attempts per LLM call |
-| `LLM_RETRY_BASE_DELAY` | no | 1.0 | First backoff delay (seconds), doubles each retry |
 | `PIPELINE_DATA_DIR` | no | `data` | Root for articles/, context/, output/ |
 | `PIPELINE_DB_PATH` | no | `<data>/news_agent.db` | SQLite file |
 | `USE_TOOL_AGENT` | no | false | Use the tool-calling `EnhancedFilterAgent` |

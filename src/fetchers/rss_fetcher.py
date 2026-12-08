@@ -11,7 +11,6 @@ from dateutil import parser as date_parser
 
 from src.fetchers.base_fetcher import BaseFetcher
 from src.models.article import Article
-from src.utils.retry import retry_async
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +24,9 @@ class FeedUnavailableError(RuntimeError):
 class RSSFetcher(BaseFetcher):
     """Fetch from RSS feed."""
 
-    def __init__(self, feed_url: str, transformer=None, storage=None, retries: int = 3):
+    def __init__(self, feed_url: str, transformer=None, storage=None):
         super().__init__(transformer, storage)
         self.feed_url = feed_url
-        self.retries = retries
 
     async def fetch_articles(self) -> List[Article]:
         """Fetch from RSS feed (BaseFetcher contract)."""
@@ -41,20 +39,12 @@ class RSSFetcher(BaseFetcher):
     async def _parse_feed(self):
         """Parse the feed in a worker thread so the event loop is not blocked."""
 
-        async def _once():
-            feed = await asyncio.to_thread(feedparser.parse, self.feed_url)
-            if getattr(feed, "bozo", False) and not feed.entries:
-                raise FeedUnavailableError(
-                    f"could not read feed {self.feed_url}: {getattr(feed, 'bozo_exception', 'unknown error')}"
-                )
-            return feed
-
-        return await retry_async(
-            _once,
-            attempts=self.retries,
-            base_delay=0.5,
-            description=f"RSS {self.feed_url}",
-        )
+        feed = await asyncio.to_thread(feedparser.parse, self.feed_url)
+        if getattr(feed, "bozo", False) and not feed.entries:
+            raise FeedUnavailableError(
+                f"could not read feed {self.feed_url}: {getattr(feed, 'bozo_exception', 'unknown error')}"
+            )
+        return feed
 
     async def fetch(self) -> List[Article]:
         """Fetch articles from RSS feed."""

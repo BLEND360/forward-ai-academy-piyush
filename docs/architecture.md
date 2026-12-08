@@ -20,8 +20,7 @@ Multi-agent AI system for news aggregation and newsletter generation.
 3. **Async-First**
    - All I/O is async (blocking `feedparser` runs in a worker thread)
    - Fetchers run concurrently (`asyncio.gather`)
-   - Articles are judged concurrently; topics are summarized concurrently
-   - Database save and AI filtering run concurrently
+   - Agent stages run sequentially
    - Every LLM call is bounded by a per-agent semaphore (`LLM_MAX_CONCURRENCY`)
 
 ## Component Details
@@ -37,7 +36,6 @@ Multi-agent AI system for news aggregation and newsletter generation.
 **Key Features:**
 - Async concurrent fetching
 - Rate limiting (10 concurrent max)
-- Retries with exponential backoff on network errors (`src/utils/retry.py`)
 - A failing source is logged and skipped; the other sources still return
 - Results de-duplicated by URL
 - Markdown output
@@ -47,7 +45,7 @@ Multi-agent AI system for news aggregation and newsletter generation.
 **BaseAgent:**
 - Template Method pattern
 - Consistent lifecycle: load → process → save
-- LLM integration via LiteLLM (`acompletion`), retried with exponential backoff
+- LLM integration via LiteLLM (`acompletion`)
 - Tool support: `_call_llm_with_tools` runs the function-calling loop
   (model requests tool → tool runs → result sent back → final answer)
 
@@ -83,7 +81,7 @@ Multi-agent AI system for news aggregation and newsletter generation.
 ### 4. Pipeline Orchestration
 
 **Flow:**
-Fetch → (Database ∥ Filter) → Summarize → Write
+Fetch → Database → Filter → Summarize → Write
 
 `src/complete_pipeline.py` — `NewsPipeline` takes every collaborator by
 constructor (orchestrator, storage, db, three agents) and paths from
@@ -104,7 +102,7 @@ A stage report (status + duration) is logged at the end of every run.
 ### 5. Evaluation (Milestone 5)
 
 **Golden Dataset:**
-- 26 hand-labelled examples (14 relevant, 12 not)
+- 16 hand-labelled examples (9 relevant, 7 not)
 - Each case tagged easy / medium / hard; hard cases are deliberately borderline
 - Written labelling rule stored in the dataset file
 

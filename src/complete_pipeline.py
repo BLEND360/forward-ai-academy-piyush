@@ -2,8 +2,8 @@
 
 Stages:
 1. Fetch articles from all sources concurrently (Milestone 1)
-2. Save to SQLite  ┐ run concurrently: both only need the fetch output
-3. Filter with AI  ┘ (Milestone 3)
+2. Save to SQLite
+3. Filter with AI (Milestone 3)
 4. Summarize, enriched through the MCP SearchSkill (Milestone 4)
 5. Write newsletter (Milestone 4)
 
@@ -199,10 +199,12 @@ class NewsPipeline:
                 result.stages.append(StageResult("fetch", "failed", elapsed, str(e)))
                 raise PipelineError("fetch", e, result) from e
 
-        # Stages 2 + 3: store and filter concurrently
+        # Stage 2: store
         start = time.perf_counter()
-        store_coro = self._store(articles) if articles else _noop(0)
-        stored, filtered = await asyncio.gather(store_coro, self._filter(), return_exceptions=True)
+        try:
+            stored = await self._store(articles) if articles else 0
+        except Exception as e:
+            stored = e
         elapsed = time.perf_counter() - start
 
         if isinstance(stored, BaseException):
@@ -213,6 +215,14 @@ class NewsPipeline:
             status = "ok" if articles else "degraded"
             detail = f"{stored} new rows" if articles else "skipped: no fresh articles"
             result.stages.append(StageResult("store", status, elapsed, detail))
+
+        # Stage 3: filter
+        start = time.perf_counter()
+        try:
+            filtered = await self._filter()
+        except Exception as e:
+            filtered = e
+        elapsed = time.perf_counter() - start
 
         if isinstance(filtered, BaseException):
             result.stages.append(StageResult("filter", "failed", elapsed, str(filtered)))
@@ -257,10 +267,6 @@ class NewsPipeline:
             raise PipelineError(name, e, result) from e
         result.stages.append(StageResult(name, "ok", time.perf_counter() - start))
         return outcome
-
-
-async def _noop(value):
-    return value
 
 
 async def run_complete_pipeline(config: Optional[PipelineConfig] = None) -> PipelineResult:

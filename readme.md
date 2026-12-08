@@ -5,13 +5,13 @@ Multi-agent news aggregation system with MCP integration
 A production-ready AI agent pipeline that fetches, filters, summarizes, and writes AI/ML news newsletters.
 
 ## Features
-- 🚀 Concurrent async fetching from multiple sources (HackerNews, RSS), with retries and per-source failure isolation
-- 🤖 AI-powered filtering via LiteLLM (any OpenAI-compatible model); articles judged concurrently under a semaphore
+- 🚀 Concurrent async fetching from multiple sources (HackerNews, RSS), with per-source failure isolation
+- 🤖 AI-powered filtering via LiteLLM (any OpenAI-compatible model)
 - 🔧 Tool calling: `EnhancedFilterAgent` runs a real function-calling loop (calculator, web search)
 - 🔌 MCP: SQLite database server + `SearchSkill`, used by the summarizer to add archive context
 - 📝 Multi-agent pipeline (Filter → Summarize → Write) with per-stage error handling and a stage report
 - 💾 SQLite storage with duplicate-URL protection
-- 📊 Evaluation on a 26-case golden dataset with error analysis and a threshold sweep
+- 📊 Evaluation on a 16-case golden dataset with error analysis and a threshold sweep
 - ✅ Offline test suite (no network or API key needed); measure coverage with the command below
 
 ## Quick Start
@@ -162,7 +162,7 @@ All agents inherit from `BaseAgent` which automatically:
 
 1. Reads model and endpoint configuration from environment variables
 2. Normalizes model names for OpenAI-compatible endpoints
-3. Uses `litellm.acompletion()` for every call, retried with exponential backoff
+3. Uses `litellm.acompletion()` for every call
 4. Caps in-flight calls per agent with a semaphore (`LLM_MAX_CONCURRENCY`)
 5. Runs the tool/function-calling loop in `_call_llm_with_tools()`
 
@@ -188,9 +188,8 @@ pytest --cov=src --cov-report=term-missing
 RUN_LIVE_TESTS=1 pytest
 ```
 
-The offline suite covers agents (incl. retry, concurrency and the tool loop), the
-pipeline's failure paths, the evaluator, the database, a real MCP round trip
-(SearchSkill → stdio server → temporary SQLite file), fetchers and tools.
+The offline suite covers the filter, summarizer and writer agents (incl. the
+tool loop) and the pipeline's failure paths.
 
 ## Development
 

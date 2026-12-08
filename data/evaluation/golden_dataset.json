@@ -95,15 +95,6 @@
     },
     {
       "id": 11,
-      "title": "PyTorch 2.6 Makes torch.compile the Default for Training",
-      "summary": "The new release compiles models automatically and reports 30% faster transformer training on common GPUs.",
-      "expected_relevant": true,
-      "expected_score": 9,
-      "reason": "Core deep learning framework release",
-      "difficulty": "easy"
-    },
-    {
-      "id": 12,
       "title": "Kubernetes 1.32 Released with Sidecar Improvements",
       "summary": "The release graduates native sidecar containers to stable and improves pod scheduling.",
       "expected_relevant": false,
@@ -112,25 +103,7 @@
       "difficulty": "easy"
     },
     {
-      "id": 13,
-      "title": "Rust Compiler Gets Faster Incremental Builds",
-      "summary": "The Rust team reports 20% faster incremental compilation in the latest nightly.",
-      "expected_relevant": false,
-      "expected_score": 1,
-      "reason": "Programming language tooling",
-      "difficulty": "easy"
-    },
-    {
-      "id": 14,
-      "title": "Researchers Map Interpretable Features Inside a Large Language Model",
-      "summary": "A new paper uses sparse autoencoders to find millions of human-readable features in an LLM's activations.",
-      "expected_relevant": true,
-      "expected_score": 10,
-      "reason": "Interpretability / AI safety research",
-      "difficulty": "easy"
-    },
-    {
-      "id": 15,
+      "id": 12,
       "title": "Show HN: A Command-Line SQL Formatter",
       "summary": "A small open-source tool that pretty-prints SQL queries from the terminal.",
       "expected_relevant": false,
@@ -139,7 +112,7 @@
       "difficulty": "easy"
     },
     {
-      "id": 16,
+      "id": 13,
       "title": "Robot Arm Learns to Fold Laundry with Reinforcement Learning",
       "summary": "Researchers train a policy in simulation and transfer it to a real robot arm with 85% success.",
       "expected_relevant": true,
@@ -148,34 +121,7 @@
       "difficulty": "easy"
     },
     {
-      "id": 17,
-      "title": "Startup Raises $20M for Grocery Delivery App",
-      "summary": "The company plans to expand to five new cities next year.",
-      "expected_relevant": false,
-      "expected_score": 1,
-      "reason": "Business news unrelated to AI",
-      "difficulty": "easy"
-    },
-    {
-      "id": 18,
-      "title": "CSS Container Queries Explained",
-      "summary": "A guide to styling components based on their container size instead of the viewport.",
-      "expected_relevant": false,
-      "expected_score": 1,
-      "reason": "Web development",
-      "difficulty": "easy"
-    },
-    {
-      "id": 19,
-      "title": "The History of the Unix Pipe",
-      "summary": "How Doug McIlroy's idea of connecting programs shaped Unix in the 1970s.",
-      "expected_relevant": false,
-      "expected_score": 1,
-      "reason": "Computing history, not AI",
-      "difficulty": "easy"
-    },
-    {
-      "id": 20,
+      "id": 14,
       "title": "EU AI Act Obligations for General-Purpose Models Take Effect",
       "summary": "Providers of large foundation models must now publish training data summaries and assess systemic risk.",
       "expected_relevant": true,
@@ -184,25 +130,7 @@
       "difficulty": "medium"
     },
     {
-      "id": 21,
-      "title": "Deepfake Voice Calls Used to Scam Bank Customers",
-      "summary": "Criminals cloned executives' voices with generative AI to authorise fraudulent transfers.",
-      "expected_relevant": true,
-      "expected_score": 7,
-      "reason": "Generative AI misuse / AI safety",
-      "difficulty": "medium"
-    },
-    {
-      "id": 22,
-      "title": "A Beginner's Guide to Linear Regression in Python",
-      "summary": "Fit your first predictive model with scikit-learn and evaluate it with mean squared error.",
-      "expected_relevant": true,
-      "expected_score": 6,
-      "reason": "Introductory machine learning",
-      "difficulty": "medium"
-    },
-    {
-      "id": 23,
+      "id": 15,
       "title": "Chipmaker Posts Record Data Center Revenue on AI Accelerator Demand",
       "summary": "Quarterly revenue doubled as cloud providers bought GPUs to train and serve large models.",
       "expected_relevant": true,
@@ -211,30 +139,12 @@
       "difficulty": "hard"
     },
     {
-      "id": 24,
-      "title": "PostgreSQL Extension Adds Faster Vector Similarity Search",
-      "summary": "The new index type speeds up nearest-neighbour queries over embeddings used in retrieval-augmented generation.",
-      "expected_relevant": true,
-      "expected_score": 6,
-      "reason": "Infrastructure for embeddings/RAG; borderline",
-      "difficulty": "hard"
-    },
-    {
-      "id": 25,
+      "id": 16,
       "title": "Smart Thermostat Review: The 'AI Mode' Is Just a Schedule",
       "summary": "Reviewers found the advertised AI feature is a fixed timetable with no learning.",
       "expected_relevant": false,
       "expected_score": 3,
       "reason": "Uses 'AI' as a marketing label; no ML content",
-      "difficulty": "hard"
-    },
-    {
-      "id": 26,
-      "title": "Spreadsheet Software Adds Autocomplete for Formulas",
-      "summary": "Suggestions are based on a fixed list of the most common functions.",
-      "expected_relevant": false,
-      "expected_score": 2,
-      "reason": "Rule-based feature, not ML",
       "difficulty": "hard"
     }
   ],

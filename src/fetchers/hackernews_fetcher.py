@@ -10,7 +10,6 @@ from src.fetchers.base_fetcher import BaseFetcher
 from src.models.article import Article
 from src.storage.markdown_storage import MarkdownStorage
 from src.utils.rate_limiter import RateLimiter
-from src.utils.retry import retry_async
 
 logger = logging.getLogger(__name__)
 
@@ -20,11 +19,10 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
 class HackerNewsFetcher(BaseFetcher):
     BASE_URL = "https://hacker-news.firebaseio.com/v0"
 
-    def __init__(self, transformer=None, storage=None, max_concurrent: int = 10, retries: int = 3):
+    def __init__(self, transformer=None, storage=None, max_concurrent: int = 10):
         self.transformer = transformer
         self.storage = storage or MarkdownStorage()
         self.rate_limiter = RateLimiter(max_concurrent=max_concurrent)
-        self.retries = retries
 
     async def fetch_articles(self) -> List[Article]:
         """Fetch from HackerNews API (BaseFetcher contract)."""
@@ -56,20 +54,10 @@ class HackerNewsFetcher(BaseFetcher):
         return articles
 
     async def _get_json(self, session: aiohttp.ClientSession, url: str):
-        """GET a JSON document, retrying transient network errors."""
-
-        async def _once():
-            async with session.get(url) as response:
-                response.raise_for_status()
-                return await response.json()
-
-        return await retry_async(
-            _once,
-            attempts=self.retries,
-            base_delay=0.5,
-            retry_on=(aiohttp.ClientError, asyncio.TimeoutError),
-            description=f"GET {url}",
-        )
+        """GET a JSON document."""
+        async with session.get(url) as response:
+            response.raise_for_status()
+            return await response.json()
 
     async def _fetch_top_story_ids(self) -> List[int]:
         url = f"{self.BASE_URL}/topstories.json"

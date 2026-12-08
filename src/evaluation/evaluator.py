@@ -83,16 +83,14 @@ class FilterEvaluator:
         return bool(judgment["relevant"]) and judgment["relevance_score"] >= threshold
 
     async def evaluate(self) -> Dict[str, Any]:
-        """Run the agent on every case (concurrently) and score it."""
+        """Run the agent on every case and score it."""
         test_cases = self.load_cases()
         logger.info("Evaluating on %d test cases", len(test_cases))
 
-        judgments = await asyncio.gather(
-            *(
-                self.agent._judge_relevance({"title": c["title"], "summary": c["summary"]})
-                for c in test_cases
-            )
-        )
+        judgments = [
+            await self.agent._judge_relevance({"title": c["title"], "summary": c["summary"]})
+            for c in test_cases
+        ]
 
         results = []
         for case, judgment in zip(test_cases, judgments):

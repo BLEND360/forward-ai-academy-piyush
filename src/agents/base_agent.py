@@ -10,8 +10,6 @@ from typing import Any, Callable, Dict, List, Optional
 
 import litellm
 
-from src.utils.retry import retry_async
-
 logger = logging.getLogger(__name__)
 
 
@@ -25,7 +23,6 @@ class BaseAgent(ABC):
 
     Every LLM call goes through ``_complete``, which:
     - bounds concurrent calls with a semaphore (LLM_MAX_CONCURRENCY, default 5)
-    - retries transient failures with exponential backoff (LLM_MAX_RETRIES, default 3)
     """
 
     def __init__(
@@ -35,8 +32,6 @@ class BaseAgent(ABC):
         api_base: Optional[str] = None,
         tools: Optional[List[Dict[str, Any]]] = None,
         max_concurrency: Optional[int] = None,
-        max_retries: Optional[int] = None,
-        retry_base_delay: Optional[float] = None,
         max_tool_iterations: int = 5,
     ):
         """
@@ -48,8 +43,6 @@ class BaseAgent(ABC):
             api_base: Optional OpenAI-compatible base URL override.
             tools: Tool schemas ({name, description, parameters}) offered to the model.
             max_concurrency: Max in-flight LLM calls for this agent.
-            max_retries: Attempts per LLM call (including the first).
-            retry_base_delay: First backoff delay in seconds.
             max_tool_iterations: Max model/tool round trips per tool-enabled call.
         """
         self.model_name = (
@@ -67,12 +60,6 @@ class BaseAgent(ABC):
         self.completion_kwargs: Dict[str, Any] = {}
 
         self.max_concurrency = max_concurrency or int(os.getenv("LLM_MAX_CONCURRENCY", "5"))
-        self.max_retries = max_retries or int(os.getenv("LLM_MAX_RETRIES", "3"))
-        self.retry_base_delay = (
-            retry_base_delay
-            if retry_base_delay is not None
-            else float(os.getenv("LLM_RETRY_BASE_DELAY", "1.0"))
-        )
         self.max_tool_iterations = max_tool_iterations
         self._llm_semaphore = asyncio.Semaphore(self.max_concurrency)
 
@@ -182,22 +169,14 @@ class BaseAgent(ABC):
         use_tools: bool = False,
         **extra: Any,
     ):
-        """Send one completion request, bounded by the semaphore and retried."""
+        """Send one completion request, bounded by the semaphore."""
         kwargs = dict(self.completion_kwargs)
         if not use_tools:
             kwargs.pop("tools", None)
         kwargs.update(extra)
 
-        async def _once():
-            async with self._llm_semaphore:
-                return await litellm.acompletion(messages=messages, **kwargs)
-
-        return await retry_async(
-            _once,
-            attempts=self.max_retries,
-            base_delay=self.retry_base_delay,
-            description=f"{self.__class__.__name__} LLM call",
-        )
+        async with self._llm_semaphore:
+            return await litellm.acompletion(messages=messages, **kwargs)
 
     @staticmethod
     def _extract_text(response) -> str:

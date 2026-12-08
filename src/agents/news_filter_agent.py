@@ -1,6 +1,5 @@
 """Agent that filters articles for AI/ML relevance."""
 
-import asyncio
 import json
 import logging
 import re
@@ -17,8 +16,7 @@ _JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 class NewsFilterAgent(BaseAgent):
     """Filter articles for AI/ML relevance.
 
-    Articles are judged concurrently; the number of in-flight LLM calls is
-    bounded by the BaseAgent semaphore.
+    Articles are judged one at a time.
     """
 
     def __init__(self, relevance_threshold: int = 6, **agent_kwargs: Any):
@@ -58,14 +56,11 @@ class NewsFilterAgent(BaseAgent):
         return articles
 
     async def _process(self, context: Dict[str, Any]) -> Dict[str, Any]:
-        """Judge all articles concurrently and keep the relevant ones."""
+        """Judge each article and keep the relevant ones."""
         articles = context["articles"]
         logger.info("Filtering %d articles (threshold %d)", len(articles), self.relevance_threshold)
 
-        judgments = await asyncio.gather(
-            *(self._judge_relevance(article) for article in articles),
-            return_exceptions=True,
-        )
+        judgments = [await self._judge_relevance(article) for article in articles]
 
         filtered: List[Dict[str, Any]] = []
         errors = 0

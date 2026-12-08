@@ -155,25 +155,6 @@ async def test_process_keeps_only_relevant_and_counts_errors():
     assert result["judge_errors"] == 1
 
 
-async def test_process_judges_articles_concurrently():
-    agent = NewsFilterAgent()
-    in_flight = 0
-    peak = 0
-
-    async def slow_call(prompt):
-        nonlocal in_flight, peak
-        in_flight += 1
-        peak = max(peak, in_flight)
-        await asyncio.sleep(0.01)
-        in_flight -= 1
-        return judgment_json(True, 7)
-
-    agent._call_llm = slow_call
-    articles = [{"title": f"t{i}", "url": f"u{i}", "summary": ""} for i in range(5)]
-    await agent._process({"articles": articles})
-    assert peak > 1
-
-
 async def test_process_preserves_input_order():
     agent = NewsFilterAgent()
 
@@ -240,5 +221,5 @@ async def test_enhanced_agent_runs_tool_then_parses_judgment(monkeypatch):
 
 async def test_enhanced_agent_falls_back_when_model_fails(monkeypatch):
     monkeypatch.setattr(base_agent_module.litellm, "acompletion", FakeAcompletion(RuntimeError("503")))
-    judgment = await EnhancedFilterAgent(max_retries=1)._judge_relevance({"title": "x", "summary": ""})
+    judgment = await EnhancedFilterAgent()._judge_relevance({"title": "x", "summary": ""})
     assert judgment["error"] is True

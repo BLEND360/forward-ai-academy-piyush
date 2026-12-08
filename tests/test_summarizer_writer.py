@@ -128,25 +128,6 @@ async def test_summarizer_end_to_end(tmp_path):
     assert len(prompts) == 2
 
 
-async def test_summarizer_runs_topics_concurrently():
-    agent = SummarizerAgent()
-    in_flight = 0
-    peak = 0
-
-    async def slow(prompt):
-        nonlocal in_flight, peak
-        in_flight += 1
-        peak = max(peak, in_flight)
-        await asyncio.sleep(0.01)
-        in_flight -= 1
-        return "s"
-
-    agent._call_llm = slow
-    articles = [{"title": f"t{i}", "reasoning": "", "topics": f"Topic{i}"} for i in range(4)]
-    await agent._process({"articles": articles})
-    assert peak > 1
-
-
 async def test_summarizer_degrades_failed_topic_to_headlines():
     agent = SummarizerAgent()
     recording_llm(agent, fail_on="Robot")

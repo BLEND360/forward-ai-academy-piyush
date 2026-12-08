@@ -1,6 +1,5 @@
 """Agent that summarizes filtered articles."""
 
-import asyncio
 import logging
 import re
 from pathlib import Path
@@ -16,7 +15,7 @@ class SummarizerAgent(BaseAgent):
     """
     Summarizes filtered articles into a daily digest.
 
-    Topics are summarized concurrently. When ``use_search_skill`` is on, each
+    Topics are summarized one at a time. When ``use_search_skill`` is on, each
     topic is enriched with related articles already stored in the database,
     found through the MCP-backed SearchSkill.
     """
@@ -74,27 +73,21 @@ class SummarizerAgent(BaseAgent):
         return topics
 
     async def _process(self, context: Dict[str, Any]) -> Dict[str, Any]:
-        """Summarize each topic concurrently."""
+        """Summarize each topic."""
         articles = context["articles"]
         topics = self._group_by_topic(articles)
         logger.info("Summarizing %d articles across %d topics", len(articles), len(topics))
 
-        names = list(topics)
-        results = await asyncio.gather(
-            *(self._summarize_topic(name, topics[name]) for name in names),
-            return_exceptions=True,
-        )
-
         summaries: Dict[str, str] = {}
         failed_topics: List[str] = []
-        for name, result in zip(names, results):
-            if isinstance(result, BaseException):
+        for name, topic_articles in topics.items():
+            try:
+                summaries[name] = await self._summarize_topic(name, topic_articles)
+            except Exception as e:
                 # Degrade to a plain list of headlines rather than losing the topic.
-                logger.error("Summary for topic %r failed: %s", name, result)
+                logger.error("Summary for topic %r failed: %s", name, e)
                 failed_topics.append(name)
-                summaries[name] = "\n".join(f"- {a['title']}" for a in topics[name])
-            else:
-                summaries[name] = result
+                summaries[name] = "\n".join(f"- {a['title']}" for a in topic_articles)
 
         return {
             "topics": topics,

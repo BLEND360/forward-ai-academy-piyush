@@ -106,14 +106,6 @@ async def test_stages_use_configured_paths(tmp_path):
     assert cfg.fetch_output.exists()
 
 
-async def test_store_and_filter_run_concurrently(tmp_path):
-    pipeline, log = build(tmp_path)
-    await pipeline.run()
-    # both started before either finished
-    assert log.index("filter:start") < log.index("store:end")
-    assert log.index("store:start") < log.index("filter:end")
-
-
 async def test_rerun_skips_duplicate_rows(tmp_path):
     pipeline, _ = build(tmp_path)
     await pipeline.run()
